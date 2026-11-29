@@ -59,9 +59,13 @@ echo Making the installer...
 ISCC.exe /Q /O"%ROOT%\dist" /DAppVersion=%VERSION% /DVersionNumber=%NUMVER% /DSourceDir=%STAGE% /DLicenseFile=%ROOT%\LICENSE packaging\windows\yapfast.iss
 if errorlevel 1 exit /b 1
 
-rem The updater installs only releases whose SHA256SUMS.txt carries this fork's
-rem minisign signature (src/update/signature.rs, packaging/keys\*.pub). The
-rem trusted comment must read exactly: yapfast v<VERSION> SHA256SUMS.txt.
+rem The updater installs only releases whose SHA256SUMS.txt carries a minisign
+rem signature over it. fork.18 is the last release this fork signs: the binary it
+rem ships embeds UPSTREAM's keys (packaging/keys\*.pub), so from then on it
+rem verifies yapfast/yapfast's releases, and this signature only has to satisfy
+rem the fork.17 clients that install it, which is why it verifies against the
+rem fork's own public key kept in keys\stable.pub. The trusted comment must read
+rem exactly: yapfast v<VERSION> SHA256SUMS.txt.
 rem This asks for the passphrase of keys\stable.key; keep its backup offline.
 set DIST=%ROOT%\dist
 copy /y "%STAGE%\yapfast.exe" "%DIST%\Yapfast-%VERSION%-windows-x64.exe" >nul
@@ -72,8 +76,8 @@ echo Signing the sums (keys\stable.key; asks for its passphrase)...
 set MINISIGN=X:\Dev\tools\minisign\minisign-win64\x86_64\minisign.exe
 "%MINISIGN%" -S -s "%ROOT%\keys\stable.key" -m "%DIST%\SHA256SUMS.txt" -t "yapfast v%VERSION% SHA256SUMS.txt" -c "Yapfast %VERSION%"
 if errorlevel 1 exit /b 1
-"%MINISIGN%" -V -q -p "%ROOT%\packaging\keys\stable.pub" -m "%DIST%\SHA256SUMS.txt" -x "%DIST%\SHA256SUMS.txt.minisig"
-if errorlevel 1 (echo signing key does not match the pub keys in the app & exit /b 1)
+"%MINISIGN%" -V -q -p "%ROOT%\keys\stable.pub" -m "%DIST%\SHA256SUMS.txt" -x "%DIST%\SHA256SUMS.txt.minisig"
+if errorlevel 1 (echo signing key does not match keys\stable.pub & exit /b 1)
 
 echo.
 echo Built:
